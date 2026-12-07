@@ -5,6 +5,7 @@
     <application
         android:allowBackup="false"
         android:label="Mahim App Store"
+        android:icon="@drawable/ic_app_store"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:usesCleartextTraffic="false">
         <activity
