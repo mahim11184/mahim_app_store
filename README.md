@@ -13,3 +13,6 @@ A small Android app with a fixed app-store homepage at https://mahim-good.github
 GitHub Actions builds a debug APK on pushes to `main` and on manual workflow runs. Download it from the workflow run's Artifacts section.
 
 Android still asks the user to confirm installation and may require enabling permission to install unknown apps for this app.
+
+
+The first GitHub Actions build is triggered automatically by repository updates.
