@@ -16,6 +16,7 @@ import android.webkit.DownloadListener;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -26,14 +27,16 @@ import java.util.Locale;
 public class MainActivity extends Activity {
     private static final String HOME = "https://mahim-good.github.io/appstore/";
     private static final String ALLOWED_HOST = "mahim-good.github.io";
-    private static final int BG = Color.rgb(12, 18, 30);
-    private static final int PANEL = Color.rgb(22, 31, 48);
-    private static final int ACCENT = Color.rgb(38, 190, 220);
+    private static final int BG = Color.rgb(246, 249, 251);
+    private static final int PANEL = Color.WHITE;
+    private static final int ACCENT = Color.rgb(20, 157, 169);
+    private static final int INACTIVE = Color.rgb(143, 158, 166);
+    private static final int PRIMARY_TEXT = Color.rgb(35, 52, 62);
     private WebView webView;
     private LinearLayout root;
     private LinearLayout content;
-    private TextView appsTab;
-    private TextView downloadsTab;
+    private ImageView appsTab;
+    private ImageView downloadsTab;
     private boolean showingDownloads = false;
     private DownloadManager downloadManager;
 
@@ -58,30 +61,32 @@ public class MainActivity extends Activity {
         LinearLayout nav = new LinearLayout(this);
         nav.setOrientation(LinearLayout.HORIZONTAL);
         nav.setGravity(Gravity.CENTER);
-        nav.setBackgroundColor(PANEL);
-        appsTab = makeTab("Apps");
-        downloadsTab = makeTab("Downloads");
-        nav.addView(appsTab, new LinearLayout.LayoutParams(0, dp(58), 1f));
-        nav.addView(downloadsTab, new LinearLayout.LayoutParams(0, dp(58), 1f));
+        nav.setBackgroundColor(Color.WHITE);
+        nav.setElevation(dp(8));
+        appsTab = makeTab(R.drawable.ic_apps, "Apps");
+        downloadsTab = makeTab(R.drawable.ic_downloads, "Downloads");
+        nav.addView(appsTab, new LinearLayout.LayoutParams(0, dp(60), 1f));
+        nav.addView(downloadsTab, new LinearLayout.LayoutParams(0, dp(60), 1f));
         appsTab.setOnClickListener(v -> showApps());
         downloadsTab.setOnClickListener(v -> showDownloads());
         root.addView(nav);
         setContentView(root);
     }
 
-    private TextView makeTab(String label) {
-        TextView tab = new TextView(this);
-        tab.setText(label);
-        tab.setTextSize(14);
-        tab.setGravity(Gravity.CENTER);
-        tab.setTextColor(Color.WHITE);
+    private ImageView makeTab(int icon, String description) {
+        ImageView tab = new ImageView(this);
+        tab.setImageResource(icon);
+        tab.setContentDescription(description);
+        tab.setScaleType(ImageView.ScaleType.CENTER);
+        tab.setPadding(dp(12), dp(12), dp(12), dp(12));
+        tab.setBackgroundResource(android.R.drawable.list_selector_background);
         return tab;
     }
 
     private void selectTab(boolean downloads) {
         showingDownloads = downloads;
-        appsTab.setTextColor(downloads ? Color.LTGRAY : ACCENT);
-        downloadsTab.setTextColor(downloads ? ACCENT : Color.LTGRAY);
+        appsTab.setColorFilter(downloads ? INACTIVE : ACCENT);
+        downloadsTab.setColorFilter(downloads ? ACCENT : INACTIVE);
     }
 
     private void showApps() {
@@ -145,7 +150,7 @@ public class MainActivity extends Activity {
         content.removeAllViews();
         TextView heading = new TextView(this);
         heading.setText("Downloads");
-        heading.setTextColor(Color.WHITE);
+        heading.setTextColor(PRIMARY_TEXT);
         heading.setTextSize(22);
         heading.setPadding(dp(20), dp(20), dp(20), dp(12));
         content.addView(heading);
@@ -165,8 +170,7 @@ public class MainActivity extends Activity {
                 int idCol = cursor.getColumnIndex(DownloadManager.COLUMN_ID);
                 int titleCol = cursor.getColumnIndex(DownloadManager.COLUMN_TITLE);
                 int statusCol = cursor.getColumnIndex(DownloadManager.COLUMN_STATUS);
-                int uriCol = cursor.getColumnIndex(DownloadManager.COLUMN_LOCAL_URI);
-                while (cursor.moveToNext()) {
+                                while (cursor.moveToNext()) {
                     String title = cursor.getString(titleCol);
                     if (title == null || !title.toLowerCase(Locale.ROOT).endsWith(".apk")) continue;
                     found = true;
@@ -175,7 +179,7 @@ public class MainActivity extends Activity {
                     String state = statusText(status);
                     TextView item = new TextView(this);
                     item.setText(title + "\n" + state + "\nTap to install when complete");
-                    item.setTextColor(Color.WHITE);
+                    item.setTextColor(PRIMARY_TEXT);
                     item.setTextSize(14);
                     item.setPadding(dp(16), dp(16), dp(16), dp(16));
                     item.setBackgroundColor(PANEL);
@@ -195,7 +199,7 @@ public class MainActivity extends Activity {
     private void addEmptyMessage(LinearLayout list, String message) {
         TextView empty = new TextView(this);
         empty.setText(message);
-        empty.setTextColor(Color.LTGRAY);
+        empty.setTextColor(Color.rgb(105, 122, 132));
         empty.setGravity(Gravity.CENTER);
         empty.setPadding(dp(20), dp(40), dp(20), dp(40));
         list.addView(empty);
