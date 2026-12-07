@@ -151,13 +151,10 @@ public class MainActivity extends Activity {
             }
             if (name.contains("?")) name = name.substring(0, name.indexOf('?'));
             name = URLDecoder.decode(name, StandardCharsets.UTF_8.name()).replaceAll("[^A-Za-z0-9._-]", "_");
+            // DownloadListener is only called for links the WebView treats as downloads.
+            // Some APK hosts hide the filename and report application/octet-stream, so use a safe fallback.
             if (name.isEmpty() || !name.toLowerCase(Locale.ROOT).endsWith(".apk")) {
-                if (mimeType != null && mimeType.toLowerCase(Locale.ROOT).contains("android.package-archive")) {
-                    name = "app-" + System.currentTimeMillis() + ".apk";
-                } else {
-                    Toast.makeText(this, "This link is not an APK download", Toast.LENGTH_LONG).show();
-                    return;
-                }
+                name = "app-" + System.currentTimeMillis() + ".apk";
             }
 
             DownloadManager.Request request = new DownloadManager.Request(uri);
