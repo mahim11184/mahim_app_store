@@ -356,6 +356,26 @@ public class MainActivity extends Activity {
                     ImageView appIcon = new ImageView(this);
                     appIcon.setImageResource(android.R.drawable.sym_def_app_icon);
                     appIcon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                    String localUri = null;
+                    int localUriCol = cursor.getColumnIndex(DownloadManager.COLUMN_LOCAL_URI);
+                    if (localUriCol >= 0 && !cursor.isNull(localUriCol)) localUri = cursor.getString(localUriCol);
+                    if (status == DownloadManager.STATUS_SUCCESSFUL && localUri != null) {
+                        try {
+                            Uri downloadedUri = Uri.parse(localUri);
+                            String apkPath = downloadedUri.getPath();
+                            if ("file".equalsIgnoreCase(downloadedUri.getScheme()) && apkPath != null) {
+                                android.content.pm.PackageInfo apkInfo = getPackageManager().getPackageArchiveInfo(apkPath, 0);
+                                if (apkInfo != null && apkInfo.applicationInfo != null) {
+                                    apkInfo.applicationInfo.sourceDir = apkPath;
+                                    apkInfo.applicationInfo.publicSourceDir = apkPath;
+                                    android.graphics.drawable.Drawable downloadedIcon = apkInfo.applicationInfo.loadIcon(getPackageManager());
+                                    if (downloadedIcon != null) appIcon.setImageDrawable(downloadedIcon);
+                                }
+                            }
+                        } catch (Exception iconError) {
+                            Log.w("MahimAppStore", "Could not load downloaded APK icon", iconError);
+                        }
+                    }
                     item.addView(appIcon, new LinearLayout.LayoutParams(dp(48), dp(48)));
 
                     LinearLayout details = new LinearLayout(this);
