@@ -22,6 +22,8 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
+
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
@@ -36,6 +38,7 @@ public class MainActivity extends Activity {
     private static final int PRIMARY_TEXT = Color.rgb(35, 52, 62);
 
     private WebView webView;
+    private SwipeRefreshLayout swipeRefresh;
     private LinearLayout content;
     private ImageView appsTab;
     private ImageView downloadsTab;
@@ -112,6 +115,11 @@ public class MainActivity extends Activity {
             webView.getSettings().setAllowContentAccess(false);
             webView.setWebViewClient(new WebViewClient() {
                 @Override
+                public void onPageFinished(WebView view, String url) {
+                    if (swipeRefresh != null) swipeRefresh.setRefreshing(false);
+                }
+
+                @Override
                 public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                     return handleNavigation(request.getUrl());
                 }
@@ -125,10 +133,24 @@ public class MainActivity extends Activity {
                     startApkDownload(url, disposition, mimeType));
             webView.loadUrl(HOME);
         }
+        if (swipeRefresh == null) {
+            swipeRefresh = new SwipeRefreshLayout(this);
+            swipeRefresh.setColorSchemeColors(ACCENT);
+            swipeRefresh.setOnRefreshListener(() -> {
+                if (webView != null) webView.reload();
+                else swipeRefresh.setRefreshing(false);
+            });
+        }
         if (webView.getParent() != null) {
             ((ViewGroup) webView.getParent()).removeView(webView);
         }
-        content.addView(webView, new LinearLayout.LayoutParams(
+        if (swipeRefresh.getParent() != null) {
+            ((ViewGroup) swipeRefresh.getParent()).removeView(swipeRefresh);
+        }
+        swipeRefresh.removeAllViews();
+        swipeRefresh.addView(webView, new SwipeRefreshLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        content.addView(swipeRefresh, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
     }
 
