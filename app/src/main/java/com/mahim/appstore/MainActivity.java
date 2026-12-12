@@ -107,8 +107,8 @@ public class MainActivity extends Activity {
         showingDownloads = selected == 1;
         showingSettings = selected == 2;
         appsTab.setImageTintList(ColorStateList.valueOf(selected == 0 ? ACCENT : mutedColor()));
-        downloadsTab.setImageTintList(ColorStateList.valueOf(selected == 1 ? ACCENT : INACTIVE));
-        settingsTab.setImageTintList(ColorStateList.valueOf(selected == 2 ? ACCENT : INACTIVE));
+        downloadsTab.setImageTintList(ColorStateList.valueOf(selected == 1 ? ACCENT : mutedColor()));
+        settingsTab.setImageTintList(ColorStateList.valueOf(selected == 2 ? ACCENT : mutedColor()));
     }
 
     private void applyWebViewTheme() {
@@ -349,7 +349,7 @@ public class MainActivity extends Activity {
                     details.setPadding(dp(12), 0, dp(8), 0);
                     TextView name = new TextView(this);
                     name.setText(title == null ? "APK download" : title);
-                    name.setTextColor(PRIMARY_TEXT);
+                    name.setTextColor(primaryTextColor());
                     name.setTextSize(14);
                     name.setTypeface(null, android.graphics.Typeface.BOLD);
                     TextView info = new TextView(this);
@@ -404,14 +404,14 @@ public class MainActivity extends Activity {
 
         TextView heading = new TextView(this);
         heading.setText("Settings");
-        heading.setTextColor(PRIMARY_TEXT);
+        heading.setTextColor(primaryTextColor());
         heading.setTextSize(24);
         heading.setTypeface(null, android.graphics.Typeface.BOLD);
         page.addView(heading);
 
         TextView subtitle = new TextView(this);
         subtitle.setText("Manage your Mahim App Store experience");
-        subtitle.setTextColor(INACTIVE);
+        subtitle.setTextColor(mutedColor());
         subtitle.setTextSize(14);
         LinearLayout.LayoutParams subtitleLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -483,15 +483,15 @@ public class MainActivity extends Activity {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setPadding(dp(16), dp(14), dp(16), dp(14));
-        card.setBackgroundColor(PANEL);
+        card.setBackgroundColor(panelColor());
         TextView label = new TextView(this);
         label.setText(title);
-        label.setTextColor(PRIMARY_TEXT);
+        label.setTextColor(primaryTextColor());
         label.setTextSize(15);
         label.setTypeface(null, android.graphics.Typeface.BOLD);
         TextView value = new TextView(this);
         value.setText(detail);
-        value.setTextColor(INACTIVE);
+        value.setTextColor(mutedColor());
         value.setTextSize(13);
         LinearLayout.LayoutParams valueLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
