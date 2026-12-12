@@ -27,6 +27,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Switch;
 import android.widget.Toast;
+import android.util.Log;
 
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 
@@ -46,6 +47,7 @@ public class MainActivity extends Activity {
 
     private WebView webView;
     private SwipeRefreshLayout swipeRefresh;
+    private SwipeRefreshLayout downloadsSwipeRefresh;
     private LinearLayout content;
     private ImageView appsTab;
     private ImageView downloadsTab;
@@ -275,45 +277,76 @@ public class MainActivity extends Activity {
         heading.setTextSize(22);
         heading.setTypeface(null, android.graphics.Typeface.BOLD);
         header.addView(heading, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
         TextView refresh = new TextView(this);
         refresh.setText("↻");
         refresh.setTextSize(28);
         refresh.setTextColor(ACCENT);
         refresh.setGravity(Gravity.CENTER);
         refresh.setContentDescription("Refresh downloads");
-        refresh.setOnClickListener(v -> showDownloads());
-        header.addView(refresh, new LinearLayout.LayoutParams(dp(44), dp(44)));
+        refresh.setClickable(true);
+        refresh.setFocusable(true);
+        header.addView(refresh, new LinearLayout.LayoutParams(dp(48), dp(48)));
         content.addView(header);
 
         ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
         LinearLayout list = new LinearLayout(this);
         list.setOrientation(LinearLayout.VERTICAL);
         list.setPadding(dp(14), dp(4), dp(14), dp(16));
         scroll.addView(list);
-        content.addView(scroll, new LinearLayout.LayoutParams(
+
+        downloadsSwipeRefresh = new SwipeRefreshLayout(this);
+        downloadsSwipeRefresh.setColorSchemeColors(ACCENT);
+        downloadsSwipeRefresh.setOnRefreshListener(() -> refreshDownloadsContent(list));
+        downloadsSwipeRefresh.addView(scroll, new SwipeRefreshLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        content.addView(downloadsSwipeRefresh, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
-        DownloadManager.Query query = new DownloadManager.Query();
+        refresh.setOnClickListener(v -> {
+            if (downloadsSwipeRefresh != null) downloadsSwipeRefresh.setRefreshing(true);
+            refreshDownloadsContent(list);
+        });
+
+        refreshDownloadsContent(list);
+    }
+
+    private void refreshDownloadsContent(LinearLayout list) {
+        list.removeAllViews();
         boolean found = false;
-        try (Cursor cursor = downloadManager.query(query)) {
-            if (cursor != null) {
-                int idCol = cursor.getColumnIndex(DownloadManager.COLUMN_ID);
+        try {
+            if (downloadManager == null) {
+                downloadManager = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
+            }
+            if (downloadManager == null) {
+                addEmptyMessage(list, "Android Download Manager is unavailable.");
+                return;
+            }
+
+            DownloadManager.Query query = new DownloadManager.Query();
+            try (Cursor cursor = downloadManager.query(query)) {
+                if (cursor == null) {
+                    addEmptyMessage(list, "Android did not return the download list. Tap refresh to try again.");
+                    return;
+                }
+
+                int idCol = cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_ID);
                 int titleCol = cursor.getColumnIndex(DownloadManager.COLUMN_TITLE);
-                int statusCol = cursor.getColumnIndex(DownloadManager.COLUMN_STATUS);
-                int localCol = cursor.getColumnIndex(DownloadManager.COLUMN_LOCAL_URI);
-                int localFileCol = cursor.getColumnIndex(DownloadManager.COLUMN_LOCAL_FILENAME);
+                int statusCol = cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS);
                 int reasonCol = cursor.getColumnIndex(DownloadManager.COLUMN_REASON);
+
                 while (cursor.moveToNext()) {
-                    String title = titleCol >= 0 ? cursor.getString(titleCol) : null;
-                    String local = localCol >= 0 ? cursor.getString(localCol) : "";
-                    if (title == null || title.trim().isEmpty()) title = "Download";
-                    found = true;
                     long id = cursor.getLong(idCol);
                     int status = cursor.getInt(statusCol);
+                    String title = titleCol >= 0 ? cursor.getString(titleCol) : null;
+                    if (title == null || title.trim().isEmpty()) title = "Download";
+
                     String state = statusText(status);
                     if (status == DownloadManager.STATUS_FAILED && reasonCol >= 0) {
                         state += " (error " + cursor.getInt(reasonCol) + ")";
                     }
+
                     LinearLayout item = new LinearLayout(this);
                     item.setOrientation(LinearLayout.HORIZONTAL);
                     item.setGravity(Gravity.CENTER_VERTICAL);
@@ -324,41 +357,25 @@ public class MainActivity extends Activity {
                     appIcon.setImageResource(android.R.drawable.sym_def_app_icon);
                     appIcon.setScaleType(ImageView.ScaleType.FIT_CENTER);
                     item.addView(appIcon, new LinearLayout.LayoutParams(dp(48), dp(48)));
-                    String version = "File download";
-                    String archivePath = localFileCol >= 0 ? cursor.getString(localFileCol) : null;
-                    if (archivePath == null || archivePath.isEmpty()) {
-                        archivePath = local == null ? "" : Uri.parse(local).getPath();
-                    }
-                    if (status == DownloadManager.STATUS_SUCCESSFUL && title.toLowerCase(Locale.ROOT).endsWith(".apk") && archivePath != null && !archivePath.isEmpty()) {
-                        try {
-                            android.content.pm.PackageInfo packageInfo =
-                                    getPackageManager().getPackageArchiveInfo(archivePath, 0);
-                            if (packageInfo != null) {
-                                version = "Version " + (packageInfo.versionName == null ? "unknown" : packageInfo.versionName);
-                                if (packageInfo.applicationInfo != null) {
-                                    packageInfo.applicationInfo.sourceDir = archivePath;
-                                    packageInfo.applicationInfo.publicSourceDir = archivePath;
-                                    appIcon.setImageDrawable(packageInfo.applicationInfo.loadIcon(getPackageManager()));
-                                }
-                            }
-                        } catch (Exception ignored) { }
-                    }
 
                     LinearLayout details = new LinearLayout(this);
                     details.setOrientation(LinearLayout.VERTICAL);
                     details.setPadding(dp(12), 0, dp(8), 0);
+
                     TextView name = new TextView(this);
-                    name.setText(title == null ? "APK download" : title);
+                    name.setText(title);
                     name.setTextColor(primaryTextColor());
                     name.setTextSize(14);
                     name.setTypeface(null, android.graphics.Typeface.BOLD);
+
                     TextView info = new TextView(this);
-                    info.setText(version + " • " + state);
+                    info.setText("File download • " + state);
                     info.setTextColor(mutedColor());
                     info.setTextSize(12);
                     details.addView(name);
                     details.addView(info);
-                    item.addView(details, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                    item.addView(details, new LinearLayout.LayoutParams(0,
+                            ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
                     TextView delete = new TextView(this);
                     delete.setText("Delete");
@@ -371,23 +388,37 @@ public class MainActivity extends Activity {
                     delete.setContentDescription("Delete " + title);
                     item.addView(delete, new LinearLayout.LayoutParams(
                             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+                    final long downloadId = id;
+                    final int downloadStatus = status;
                     delete.setOnClickListener(v -> {
-                        downloadManager.remove(id);
-                        Toast.makeText(this, "Download deleted", Toast.LENGTH_SHORT).show();
-                        showDownloads();
+                        try {
+                            downloadManager.remove(downloadId);
+                            refreshDownloadsContent(list);
+                            Toast.makeText(this, "Download deleted", Toast.LENGTH_SHORT).show();
+                        } catch (Exception e) {
+                            Log.e("MahimAppStore", "Could not delete download", e);
+                            Toast.makeText(this, "Could not delete this download", Toast.LENGTH_LONG).show();
+                        }
                     });
 
-                    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams itemLp = new LinearLayout.LayoutParams(
                             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                    lp.bottomMargin = dp(10);
-                    list.addView(item, lp);
-                    item.setOnClickListener(v -> openDownloadedApk(id, status));
+                    itemLp.bottomMargin = dp(10);
+                    list.addView(item, itemLp);
+                    item.setOnClickListener(v -> openDownloadedApk(downloadId, downloadStatus));
+                    found = true;
                 }
             }
+
+            if (!found) addEmptyMessage(list, "No downloads yet");
         } catch (Exception e) {
-            addEmptyMessage(list, "Could not load downloads. Please refresh.");
+            Log.e("MahimAppStore", "Could not query DownloadManager", e);
+            addEmptyMessage(list, "Could not read downloads: " +
+                    (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage()));
+        } finally {
+            if (downloadsSwipeRefresh != null) downloadsSwipeRefresh.setRefreshing(false);
         }
-        if (!found) addEmptyMessage(list, "No APK downloads yet");
     }
 
     private void showSettings() {
