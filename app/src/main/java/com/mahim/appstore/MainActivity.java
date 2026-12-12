@@ -240,13 +240,64 @@ public class MainActivity extends Activity {
                     if (status == DownloadManager.STATUS_FAILED && reasonCol >= 0) {
                         state += " (error " + cursor.getInt(reasonCol) + ")";
                     }
-                    TextView item = new TextView(this);
-                    item.setText("↓   " + title + "\n      " + state
-                            + (status == DownloadManager.STATUS_SUCCESSFUL ? "\n      Tap to install" : ""));
-                    item.setTextColor(PRIMARY_TEXT);
-                    item.setTextSize(14);
-                    item.setPadding(dp(16), dp(16), dp(16), dp(16));
+                    LinearLayout item = new LinearLayout(this);
+                    item.setOrientation(LinearLayout.HORIZONTAL);
+                    item.setGravity(Gravity.CENTER_VERTICAL);
+                    item.setPadding(dp(12), dp(12), dp(10), dp(12));
                     item.setBackgroundColor(PANEL);
+
+                    ImageView appIcon = new ImageView(this);
+                    appIcon.setImageResource(android.R.drawable.sym_def_app_icon);
+                    appIcon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                    item.addView(appIcon, new LinearLayout.LayoutParams(dp(48), dp(48)));
+                    String version = "Version unavailable";
+                    String archivePath = local == null ? "" : Uri.parse(local).getPath();
+                    if (archivePath != null && !archivePath.isEmpty()) {
+                        try {
+                            android.content.pm.PackageInfo packageInfo =
+                                    getPackageManager().getPackageArchiveInfo(archivePath, 0);
+                            if (packageInfo != null) {
+                                version = "Version " + (packageInfo.versionName == null ? "unknown" : packageInfo.versionName);
+                                if (packageInfo.applicationInfo != null) {
+                                    packageInfo.applicationInfo.sourceDir = archivePath;
+                                    packageInfo.applicationInfo.publicSourceDir = archivePath;
+                                    appIcon.setImageDrawable(packageInfo.applicationInfo.loadIcon(getPackageManager()));
+                                }
+                            }
+                        } catch (Exception ignored) { }
+                    }
+
+                    LinearLayout details = new LinearLayout(this);
+                    details.setOrientation(LinearLayout.VERTICAL);
+                    details.setPadding(dp(12), 0, dp(8), 0);
+                    TextView name = new TextView(this);
+                    name.setText(title == null ? "APK download" : title);
+                    name.setTextColor(PRIMARY_TEXT);
+                    name.setTextSize(14);
+                    name.setTypeface(null, android.graphics.Typeface.BOLD);
+                    TextView info = new TextView(this);
+                    info.setText(version + " • " + state);
+                    info.setTextColor(INACTIVE);
+                    info.setTextSize(12);
+                    details.addView(name);
+                    details.addView(info);
+                    item.addView(details, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+                    TextView delete = new TextView(this);
+                    delete.setText("Delete");
+                    delete.setTextColor(Color.rgb(210, 65, 65));
+                    delete.setTextSize(13);
+                    delete.setGravity(Gravity.CENTER);
+                    delete.setPadding(dp(10), dp(10), dp(8), dp(10));
+                    delete.setContentDescription("Delete " + title);
+                    item.addView(delete, new LinearLayout.LayoutParams(
+                            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                    delete.setOnClickListener(v -> {
+                        downloadManager.remove(id);
+                        Toast.makeText(this, "Download deleted", Toast.LENGTH_SHORT).show();
+                        showDownloads();
+                    });
+
                     LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
                     lp.bottomMargin = dp(10);
