@@ -377,25 +377,16 @@ public class MainActivity extends Activity {
                     item.addView(details, new LinearLayout.LayoutParams(0,
                             ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-                    TextView delete = new TextView(this);
-                    delete.setText("Delete");
-                    delete.setTextColor(Color.rgb(190, 48, 58));
-                    delete.setTextSize(13);
-                    delete.setTypeface(null, android.graphics.Typeface.BOLD);
-                    android.graphics.drawable.GradientDrawable deleteBackground =
-                            new android.graphics.drawable.GradientDrawable();
-                    deleteBackground.setColor(darkMode
-                            ? Color.rgb(65, 35, 41) : Color.rgb(255, 239, 240));
-                    deleteBackground.setCornerRadius(dp(14));
-                    delete.setBackground(deleteBackground);
-                    delete.setGravity(Gravity.CENTER);
-                    delete.setPadding(dp(16), dp(11), dp(16), dp(11));
-                    delete.setMinHeight(dp(42));
-                    delete.setAllCaps(false);
-                    delete.setStateListAnimator(null);
+                    ImageView delete = new ImageView(this);
+                    delete.setImageResource(R.drawable.ic_delete);
+                    delete.setImageTintList(ColorStateList.valueOf(Color.rgb(205, 63, 75)));
+                    delete.setBackgroundResource(R.drawable.bg_delete_button);
+                    delete.setScaleType(ImageView.ScaleType.CENTER);
+                    delete.setPadding(dp(11), dp(11), dp(11), dp(11));
                     delete.setContentDescription("Delete " + title);
-                    item.addView(delete, new LinearLayout.LayoutParams(
-                            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                    delete.setClickable(true);
+                    delete.setFocusable(true);
+                    item.addView(delete, new LinearLayout.LayoutParams(dp(44), dp(44)));
 
                     final long downloadId = id;
                     final int downloadStatus = status;
