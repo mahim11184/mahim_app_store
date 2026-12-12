@@ -39,7 +39,9 @@ public class MainActivity extends Activity {
     private LinearLayout content;
     private ImageView appsTab;
     private ImageView downloadsTab;
+    private ImageView settingsTab;
     private boolean showingDownloads;
+    private boolean showingSettings;
     private DownloadManager downloadManager;
 
     @Override
@@ -68,10 +70,13 @@ public class MainActivity extends Activity {
 
         appsTab = makeTab(R.drawable.ic_apps, "Apps");
         downloadsTab = makeTab(R.drawable.ic_downloads, "Downloads");
+        settingsTab = makeTab(android.R.drawable.ic_menu_preferences, "Settings");
         nav.addView(appsTab, new LinearLayout.LayoutParams(0, dp(58), 1f));
         nav.addView(downloadsTab, new LinearLayout.LayoutParams(0, dp(58), 1f));
+        nav.addView(settingsTab, new LinearLayout.LayoutParams(0, dp(58), 1f));
         appsTab.setOnClickListener(v -> showApps());
         downloadsTab.setOnClickListener(v -> showDownloads());
+        settingsTab.setOnClickListener(v -> showSettings());
         root.addView(nav);
         setContentView(root);
     }
@@ -87,14 +92,16 @@ public class MainActivity extends Activity {
         return tab;
     }
 
-    private void selectTab(boolean downloads) {
-        showingDownloads = downloads;
-        appsTab.setImageTintList(ColorStateList.valueOf(downloads ? INACTIVE : ACCENT));
-        downloadsTab.setImageTintList(ColorStateList.valueOf(downloads ? ACCENT : INACTIVE));
+    private void selectTab(int selected) {
+        showingDownloads = selected == 1;
+        showingSettings = selected == 2;
+        appsTab.setImageTintList(ColorStateList.valueOf(selected == 0 ? ACCENT : INACTIVE));
+        downloadsTab.setImageTintList(ColorStateList.valueOf(selected == 1 ? ACCENT : INACTIVE));
+        settingsTab.setImageTintList(ColorStateList.valueOf(selected == 2 ? ACCENT : INACTIVE));
     }
 
     private void showApps() {
-        selectTab(false);
+        selectTab(0);
         content.removeAllViews();
         if (webView == null) {
             webView = new WebView(this);
@@ -188,7 +195,7 @@ public class MainActivity extends Activity {
     }
 
     private void showDownloads() {
-        selectTab(true);
+        selectTab(1);
         content.removeAllViews();
 
         LinearLayout header = new LinearLayout(this);
@@ -317,6 +324,80 @@ public class MainActivity extends Activity {
         if (!found) addEmptyMessage(list, "No APK downloads yet");
     }
 
+    private void showSettings() {
+        selectTab(2);
+        content.removeAllViews();
+
+        ScrollView scroll = new ScrollView(this);
+        LinearLayout page = new LinearLayout(this);
+        page.setOrientation(LinearLayout.VERTICAL);
+        page.setPadding(dp(20), dp(22), dp(20), dp(24));
+        scroll.addView(page);
+        content.addView(scroll, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        TextView heading = new TextView(this);
+        heading.setText("Settings");
+        heading.setTextColor(PRIMARY_TEXT);
+        heading.setTextSize(24);
+        heading.setTypeface(null, android.graphics.Typeface.BOLD);
+        page.addView(heading);
+
+        TextView subtitle = new TextView(this);
+        subtitle.setText("Manage your Mahim App Store experience");
+        subtitle.setTextColor(INACTIVE);
+        subtitle.setTextSize(14);
+        LinearLayout.LayoutParams subtitleLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        subtitleLp.bottomMargin = dp(22);
+        page.addView(subtitle, subtitleLp);
+
+        addSettingsRow(page, "App downloads", "Downloaded APKs are saved in your public Downloads folder.");
+        addSettingsRow(page, "Supported downloads", "APK files are downloaded over secure HTTPS connections.");
+        addSettingsRow(page, "App information", "Mahim App Store");
+        addSettingsRow(page, "Version", "1.0");
+
+        TextView reload = new TextView(this);
+        reload.setText("Reload app store");
+        reload.setTextColor(Color.WHITE);
+        reload.setTextSize(14);
+        reload.setTypeface(null, android.graphics.Typeface.BOLD);
+        reload.setGravity(Gravity.CENTER);
+        reload.setPadding(dp(18), dp(14), dp(18), dp(14));
+        reload.setBackgroundTintList(ColorStateList.valueOf(ACCENT));
+        reload.setBackgroundResource(android.R.drawable.btn_default);
+        LinearLayout.LayoutParams reloadLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        reloadLp.topMargin = dp(18);
+        page.addView(reload, reloadLp);
+        reload.setOnClickListener(v -> showApps());
+    }
+
+    private void addSettingsRow(LinearLayout page, String title, String detail) {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(16), dp(14), dp(16), dp(14));
+        card.setBackgroundColor(PANEL);
+        TextView label = new TextView(this);
+        label.setText(title);
+        label.setTextColor(PRIMARY_TEXT);
+        label.setTextSize(15);
+        label.setTypeface(null, android.graphics.Typeface.BOLD);
+        TextView value = new TextView(this);
+        value.setText(detail);
+        value.setTextColor(INACTIVE);
+        value.setTextSize(13);
+        LinearLayout.LayoutParams valueLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        valueLp.topMargin = dp(5);
+        card.addView(label);
+        card.addView(value, valueLp);
+        LinearLayout.LayoutParams cardLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        cardLp.bottomMargin = dp(10);
+        page.addView(card, cardLp);
+    }
+
     private void addEmptyMessage(LinearLayout list, String message) {
         TextView empty = new TextView(this);
         empty.setText(message);
@@ -362,7 +443,7 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (showingDownloads) showApps();
+        if (showingDownloads || showingSettings) showApps();
         else if (webView != null && webView.canGoBack()) webView.goBack();
         else super.onBackPressed();
     }
