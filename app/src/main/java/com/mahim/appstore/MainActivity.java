@@ -73,7 +73,7 @@ public class MainActivity extends Activity {
 
         appsTab = makeTab(R.drawable.ic_apps, "Apps");
         downloadsTab = makeTab(R.drawable.ic_downloads, "Downloads");
-        settingsTab = makeTab(android.R.drawable.ic_menu_preferences, "Settings");
+        settingsTab = makeTab(R.drawable.ic_settings_gear, "Settings");
         nav.addView(appsTab, new LinearLayout.LayoutParams(0, dp(58), 1f));
         nav.addView(downloadsTab, new LinearLayout.LayoutParams(0, dp(58), 1f));
         nav.addView(settingsTab, new LinearLayout.LayoutParams(0, dp(58), 1f));
@@ -258,11 +258,9 @@ public class MainActivity extends Activity {
                 int localFileCol = cursor.getColumnIndex(DownloadManager.COLUMN_LOCAL_FILENAME);
                 int reasonCol = cursor.getColumnIndex(DownloadManager.COLUMN_REASON);
                 while (cursor.moveToNext()) {
-                    String title = titleCol >= 0 ? cursor.getString(titleCol) : "APK download";
+                    String title = titleCol >= 0 ? cursor.getString(titleCol) : null;
                     String local = localCol >= 0 ? cursor.getString(localCol) : "";
-                    boolean apk = (title != null && title.toLowerCase(Locale.ROOT).endsWith(".apk"))
-                            || (local != null && local.toLowerCase(Locale.ROOT).contains(".apk"));
-                    if (!apk) continue;
+                    if (title == null || title.trim().isEmpty()) title = "Download";
                     found = true;
                     long id = cursor.getLong(idCol);
                     int status = cursor.getInt(statusCol);
@@ -280,12 +278,12 @@ public class MainActivity extends Activity {
                     appIcon.setImageResource(android.R.drawable.sym_def_app_icon);
                     appIcon.setScaleType(ImageView.ScaleType.FIT_CENTER);
                     item.addView(appIcon, new LinearLayout.LayoutParams(dp(48), dp(48)));
-                    String version = "Version unavailable";
+                    String version = "File download";
                     String archivePath = localFileCol >= 0 ? cursor.getString(localFileCol) : null;
                     if (archivePath == null || archivePath.isEmpty()) {
                         archivePath = local == null ? "" : Uri.parse(local).getPath();
                     }
-                    if (status == DownloadManager.STATUS_SUCCESSFUL && archivePath != null && !archivePath.isEmpty()) {
+                    if (status == DownloadManager.STATUS_SUCCESSFUL && title.toLowerCase(Locale.ROOT).endsWith(".apk") && archivePath != null && !archivePath.isEmpty()) {
                         try {
                             android.content.pm.PackageInfo packageInfo =
                                     getPackageManager().getPackageArchiveInfo(archivePath, 0);
