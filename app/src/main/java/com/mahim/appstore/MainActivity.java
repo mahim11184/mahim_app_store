@@ -226,6 +226,7 @@ public class MainActivity extends Activity {
                 int titleCol = cursor.getColumnIndex(DownloadManager.COLUMN_TITLE);
                 int statusCol = cursor.getColumnIndex(DownloadManager.COLUMN_STATUS);
                 int localCol = cursor.getColumnIndex(DownloadManager.COLUMN_LOCAL_URI);
+                int localFileCol = cursor.getColumnIndex(DownloadManager.COLUMN_LOCAL_FILENAME);
                 int reasonCol = cursor.getColumnIndex(DownloadManager.COLUMN_REASON);
                 while (cursor.moveToNext()) {
                     String title = titleCol >= 0 ? cursor.getString(titleCol) : "APK download";
@@ -251,8 +252,11 @@ public class MainActivity extends Activity {
                     appIcon.setScaleType(ImageView.ScaleType.FIT_CENTER);
                     item.addView(appIcon, new LinearLayout.LayoutParams(dp(48), dp(48)));
                     String version = "Version unavailable";
-                    String archivePath = local == null ? "" : Uri.parse(local).getPath();
-                    if (archivePath != null && !archivePath.isEmpty()) {
+                    String archivePath = localFileCol >= 0 ? cursor.getString(localFileCol) : null;
+                    if (archivePath == null || archivePath.isEmpty()) {
+                        archivePath = local == null ? "" : Uri.parse(local).getPath();
+                    }
+                    if (status == DownloadManager.STATUS_SUCCESSFUL && archivePath != null && !archivePath.isEmpty()) {
                         try {
                             android.content.pm.PackageInfo packageInfo =
                                     getPackageManager().getPackageArchiveInfo(archivePath, 0);
@@ -285,10 +289,12 @@ public class MainActivity extends Activity {
 
                     TextView delete = new TextView(this);
                     delete.setText("Delete");
-                    delete.setTextColor(Color.rgb(210, 65, 65));
+                    delete.setTextColor(Color.rgb(190, 45, 55));
                     delete.setTextSize(13);
+                    delete.setTypeface(null, android.graphics.Typeface.BOLD);
+                    delete.setBackgroundResource(android.R.drawable.btn_default);
                     delete.setGravity(Gravity.CENTER);
-                    delete.setPadding(dp(10), dp(10), dp(8), dp(10));
+                    delete.setPadding(dp(12), dp(9), dp(12), dp(9));
                     delete.setContentDescription("Delete " + title);
                     item.addView(delete, new LinearLayout.LayoutParams(
                             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
