@@ -8,6 +8,7 @@ import android.database.Cursor;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Build;
 import android.os.Environment;
 import android.view.Gravity;
 import android.view.View;
@@ -16,12 +17,15 @@ import android.webkit.DownloadListener;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.webkit.WebSettings;
+import android.webkit.WebResourceError;
 import android.webkit.CookieManager;
 import android.webkit.URLUtil;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.Switch;
 import android.widget.Toast;
 
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
@@ -33,11 +37,12 @@ import java.util.Locale;
 public class MainActivity extends Activity {
     private static final String HOME = "https://mahim-good.github.io/appstore/";
     private static final String ALLOWED_HOST = "mahim-good.github.io";
-    private static final int BG = Color.rgb(246, 249, 251);
-    private static final int PANEL = Color.WHITE;
     private static final int ACCENT = Color.rgb(20, 157, 169);
-    private static final int INACTIVE = Color.rgb(125, 143, 153);
-    private static final int PRIMARY_TEXT = Color.rgb(35, 52, 62);
+    private boolean darkMode;
+    private int backgroundColor() { return darkMode ? Color.rgb(18, 23, 29) : Color.rgb(246, 249, 251); }
+    private int panelColor() { return darkMode ? Color.rgb(30, 37, 45) : Color.WHITE; }
+    private int primaryTextColor() { return darkMode ? Color.rgb(238, 243, 247) : Color.rgb(35, 52, 62); }
+    private int mutedColor() { return darkMode ? Color.rgb(166, 180, 192) : Color.rgb(125, 143, 153); }
 
     private WebView webView;
     private SwipeRefreshLayout swipeRefresh;
@@ -53,6 +58,7 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         downloadManager = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
+        darkMode = getSharedPreferences("settings", MODE_PRIVATE).getBoolean("dark_mode", false);
         buildShell();
         showApps();
     }
@@ -60,7 +66,7 @@ public class MainActivity extends Activity {
     private void buildShell() {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(BG);
+        root.setBackgroundColor(backgroundColor());
 
         content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
@@ -70,7 +76,7 @@ public class MainActivity extends Activity {
         LinearLayout nav = new LinearLayout(this);
         nav.setOrientation(LinearLayout.HORIZONTAL);
         nav.setGravity(Gravity.CENTER);
-        nav.setBackgroundColor(Color.WHITE);
+        nav.setBackgroundColor(panelColor());
         nav.setElevation(dp(8));
 
         appsTab = makeTab(R.drawable.ic_apps, "Apps");
@@ -92,7 +98,7 @@ public class MainActivity extends Activity {
         tab.setContentDescription(description);
         tab.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
         tab.setPadding(dp(16), dp(14), dp(16), dp(14));
-        tab.setImageTintList(ColorStateList.valueOf(INACTIVE));
+        tab.setImageTintList(ColorStateList.valueOf(mutedColor()));
         tab.setBackgroundResource(android.R.drawable.list_selector_background);
         return tab;
     }
@@ -100,9 +106,14 @@ public class MainActivity extends Activity {
     private void selectTab(int selected) {
         showingDownloads = selected == 1;
         showingSettings = selected == 2;
-        appsTab.setImageTintList(ColorStateList.valueOf(selected == 0 ? ACCENT : INACTIVE));
+        appsTab.setImageTintList(ColorStateList.valueOf(selected == 0 ? ACCENT : mutedColor()));
         downloadsTab.setImageTintList(ColorStateList.valueOf(selected == 1 ? ACCENT : INACTIVE));
         settingsTab.setImageTintList(ColorStateList.valueOf(selected == 2 ? ACCENT : INACTIVE));
+    }
+
+    private void applyWebViewTheme() {
+        if (webView == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return;
+        webView.getSettings().setForceDark(darkMode ? WebSettings.FORCE_DARK_ON : WebSettings.FORCE_DARK_OFF);
     }
 
     private void showApps() {
@@ -110,15 +121,26 @@ public class MainActivity extends Activity {
         content.removeAllViews();
         if (webView == null) {
             webView = new WebView(this);
-            webView.setBackgroundColor(Color.WHITE);
+            webView.setBackgroundColor(backgroundColor());
             webView.getSettings().setJavaScriptEnabled(true);
             webView.getSettings().setDomStorageEnabled(true);
             webView.getSettings().setAllowFileAccess(false);
             webView.getSettings().setAllowContentAccess(false);
+            applyWebViewTheme();
             webView.setWebViewClient(new WebViewClient() {
                 @Override
                 public void onPageFinished(WebView view, String url) {
                     if (swipeRefresh != null) swipeRefresh.setRefreshing(false);
+                }
+
+                @Override
+                public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+                    if (request.isForMainFrame() && swipeRefresh != null) swipeRefresh.setRefreshing(false);
+                }
+
+                @Override
+                public void onReceivedHttpError(WebView view, WebResourceRequest request, android.webkit.WebResourceResponse response) {
+                    if (request.isForMainFrame() && swipeRefresh != null) swipeRefresh.setRefreshing(false);
                 }
 
                 @Override
@@ -138,6 +160,7 @@ public class MainActivity extends Activity {
         if (swipeRefresh == null) {
             swipeRefresh = new SwipeRefreshLayout(this);
             swipeRefresh.setColorSchemeColors(ACCENT);
+            swipeRefresh.setOnChildScrollUpCallback((parent, child) -> webView != null && webView.canScrollVertically(-1));
             swipeRefresh.setOnRefreshListener(() -> {
                 if (webView != null) webView.reload();
                 else swipeRefresh.setRefreshing(false);
@@ -248,7 +271,7 @@ public class MainActivity extends Activity {
         header.setPadding(dp(20), dp(14), dp(16), dp(8));
         TextView heading = new TextView(this);
         heading.setText("Downloads");
-        heading.setTextColor(PRIMARY_TEXT);
+        heading.setTextColor(primaryTextColor());
         heading.setTextSize(22);
         heading.setTypeface(null, android.graphics.Typeface.BOLD);
         header.addView(heading, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -295,7 +318,7 @@ public class MainActivity extends Activity {
                     item.setOrientation(LinearLayout.HORIZONTAL);
                     item.setGravity(Gravity.CENTER_VERTICAL);
                     item.setPadding(dp(12), dp(12), dp(10), dp(12));
-                    item.setBackgroundColor(PANEL);
+                    item.setBackgroundColor(panelColor());
 
                     ImageView appIcon = new ImageView(this);
                     appIcon.setImageResource(android.R.drawable.sym_def_app_icon);
@@ -331,7 +354,7 @@ public class MainActivity extends Activity {
                     name.setTypeface(null, android.graphics.Typeface.BOLD);
                     TextView info = new TextView(this);
                     info.setText(version + " • " + state);
-                    info.setTextColor(INACTIVE);
+                    info.setTextColor(mutedColor());
                     info.setTextSize(12);
                     details.addView(name);
                     details.addView(info);
@@ -395,6 +418,46 @@ public class MainActivity extends Activity {
         subtitleLp.bottomMargin = dp(22);
         page.addView(subtitle, subtitleLp);
 
+        LinearLayout themeRow = new LinearLayout(this);
+        themeRow.setOrientation(LinearLayout.HORIZONTAL);
+        themeRow.setGravity(Gravity.CENTER_VERTICAL);
+        themeRow.setPadding(dp(16), dp(12), dp(12), dp(12));
+        themeRow.setBackgroundColor(panelColor());
+        LinearLayout themeText = new LinearLayout(this);
+        themeText.setOrientation(LinearLayout.VERTICAL);
+        TextView themeTitle = new TextView(this);
+        themeTitle.setText("Dark mode");
+        themeTitle.setTextColor(primaryTextColor());
+        themeTitle.setTextSize(15);
+        themeTitle.setTypeface(null, android.graphics.Typeface.BOLD);
+        TextView themeDescription = new TextView(this);
+        themeDescription.setText("Use a dark appearance");
+        themeDescription.setTextColor(mutedColor());
+        themeDescription.setTextSize(13);
+        themeText.addView(themeTitle);
+        themeText.addView(themeDescription);
+        themeRow.addView(themeText, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        Switch darkSwitch = new Switch(this);
+        darkSwitch.setChecked(darkMode);
+        darkSwitch.setContentDescription("Dark mode");
+        themeRow.addView(darkSwitch);
+        LinearLayout.LayoutParams themeLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        themeLp.bottomMargin = dp(10);
+        page.addView(themeRow, themeLp);
+        darkSwitch.setOnCheckedChangeListener((button, checked) -> {
+            if (darkMode == checked) return;
+            darkMode = checked;
+            getSharedPreferences("settings", MODE_PRIVATE).edit().putBoolean("dark_mode", checked).apply();
+            applyWebViewTheme();
+            boolean wasDownloads = showingDownloads;
+            boolean wasSettings = showingSettings;
+            buildShell();
+            if (wasDownloads) showDownloads();
+            else if (wasSettings) showSettings();
+            else showApps();
+        });
+
         addSettingsRow(page, "App downloads", "Downloaded APKs are saved in your public Downloads folder.");
         addSettingsRow(page, "Supported downloads", "APK files are downloaded over secure HTTPS connections.");
         addSettingsRow(page, "App information", "Mahim App Store");
@@ -407,8 +470,8 @@ public class MainActivity extends Activity {
         reload.setTypeface(null, android.graphics.Typeface.BOLD);
         reload.setGravity(Gravity.CENTER);
         reload.setPadding(dp(18), dp(14), dp(18), dp(14));
-        reload.setBackgroundTintList(ColorStateList.valueOf(ACCENT));
         reload.setBackgroundResource(android.R.drawable.btn_default);
+        reload.setBackgroundTintList(ColorStateList.valueOf(ACCENT));
         LinearLayout.LayoutParams reloadLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         reloadLp.topMargin = dp(18);
@@ -444,7 +507,7 @@ public class MainActivity extends Activity {
     private void addEmptyMessage(LinearLayout list, String message) {
         TextView empty = new TextView(this);
         empty.setText(message);
-        empty.setTextColor(Color.rgb(105, 122, 132));
+        empty.setTextColor(mutedColor());
         empty.setGravity(Gravity.CENTER);
         empty.setPadding(dp(20), dp(40), dp(20), dp(40));
         list.addView(empty);
