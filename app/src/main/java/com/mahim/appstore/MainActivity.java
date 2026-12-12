@@ -16,6 +16,8 @@ import android.webkit.DownloadListener;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.webkit.CookieManager;
+import android.webkit.URLUtil;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -130,7 +132,7 @@ public class MainActivity extends Activity {
                 }
             });
             webView.setDownloadListener((url, userAgent, disposition, mimeType, length) ->
-                    startApkDownload(url, disposition, mimeType));
+                    startApkDownload(url, disposition, mimeType, userAgent));
             webView.loadUrl(HOME);
         }
         if (swipeRefresh == null) {
@@ -158,15 +160,17 @@ public class MainActivity extends Activity {
         if (uri == null || !"https".equalsIgnoreCase(uri.getScheme())) return true;
         if (ALLOWED_HOST.equalsIgnoreCase(uri.getHost())) return false;
         String path = uri.getPath() == null ? "" : uri.getPath().toLowerCase(Locale.ROOT);
-        if (path.endsWith(".apk")) {
-            startApkDownload(uri.toString(), "", "application/vnd.android.package-archive");
+        String fullUrl = uri.toString().toLowerCase(Locale.ROOT);
+        if (path.endsWith(".apk") || fullUrl.contains(".apk?") || fullUrl.endsWith(".apk")) {
+            startApkDownload(uri.toString(), "", "application/vnd.android.package-archive",
+                    webView == null ? "" : webView.getSettings().getUserAgentString());
         } else {
             Toast.makeText(this, "External pages are not opened in this app", Toast.LENGTH_SHORT).show();
         }
         return true;
     }
 
-    private void startApkDownload(String url, String disposition, String mimeType) {
+    private void startApkDownload(String url, String disposition, String mimeType, String userAgent) {
         try {
             Uri uri = Uri.parse(url);
             if (!"https".equalsIgnoreCase(uri.getScheme())) {
@@ -174,27 +178,31 @@ public class MainActivity extends Activity {
                 return;
             }
             String name = filenameFromDisposition(disposition);
-            if (name.isEmpty()) {
-                String path = uri.getPath() == null ? "" : uri.getPath();
-                name = path.substring(path.lastIndexOf('/') + 1);
-            }
-            if (name.contains("?")) name = name.substring(0, name.indexOf('?'));
+            if (name.isEmpty()) name = URLUtil.guessFileName(url, disposition, mimeType);
+            if (name == null || name.trim().isEmpty()) name = "app-" + System.currentTimeMillis() + ".apk";
             name = URLDecoder.decode(name, StandardCharsets.UTF_8.name()).replaceAll("[^A-Za-z0-9._-]", "_");
-            // DownloadListener is only called for links the WebView treats as downloads.
-            // Some APK hosts hide the filename and report application/octet-stream, so use a safe fallback.
-            if (name.isEmpty() || !name.toLowerCase(Locale.ROOT).endsWith(".apk")) {
-                name = "app-" + System.currentTimeMillis() + ".apk";
+            if (!name.toLowerCase(Locale.ROOT).endsWith(".apk")) {
+                name = name.replaceAll("\\.[A-Za-z0-9]{1,8}$", "") + ".apk";
             }
-
+            java.io.File downloads = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
+            if (new java.io.File(downloads, name).exists()) {
+                int dot = name.toLowerCase(Locale.ROOT).lastIndexOf(".apk");
+                name = name.substring(0, dot) + "-" + System.currentTimeMillis() + ".apk";
+            }
             DownloadManager.Request request = new DownloadManager.Request(uri);
             request.setTitle(name);
-            request.setDescription("Mahim App Store • APK download");
+            request.setDescription("Mahim App Store - APK download");
             request.setMimeType("application/vnd.android.package-archive");
             request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
             request.setAllowedOverMetered(true);
             request.setAllowedOverRoaming(false);
             request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name);
-            long id = downloadManager.enqueue(request);
+            String cookies = CookieManager.getInstance().getCookie(url);
+            if (cookies != null && !cookies.isEmpty()) request.addRequestHeader("Cookie", cookies);
+            if (userAgent != null && !userAgent.isEmpty()) request.addRequestHeader("User-Agent", userAgent);
+            String referer = webView == null ? null : webView.getUrl();
+            if (referer != null && !referer.isEmpty()) request.addRequestHeader("Referer", referer);
+            downloadManager.enqueue(request);
             Toast.makeText(this, "Download started: " + name, Toast.LENGTH_LONG).show();
         } catch (Exception e) {
             Toast.makeText(this, "Download could not start: " + e.getMessage(), Toast.LENGTH_LONG).show();
