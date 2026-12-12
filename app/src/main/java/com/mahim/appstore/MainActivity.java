@@ -379,12 +379,20 @@ public class MainActivity extends Activity {
 
                     TextView delete = new TextView(this);
                     delete.setText("Delete");
-                    delete.setTextColor(Color.rgb(190, 45, 55));
+                    delete.setTextColor(Color.rgb(190, 48, 58));
                     delete.setTextSize(13);
                     delete.setTypeface(null, android.graphics.Typeface.BOLD);
-                    delete.setBackgroundResource(android.R.drawable.btn_default);
+                    android.graphics.drawable.GradientDrawable deleteBackground =
+                            new android.graphics.drawable.GradientDrawable();
+                    deleteBackground.setColor(darkMode
+                            ? Color.rgb(65, 35, 41) : Color.rgb(255, 239, 240));
+                    deleteBackground.setCornerRadius(dp(14));
+                    delete.setBackground(deleteBackground);
                     delete.setGravity(Gravity.CENTER);
-                    delete.setPadding(dp(12), dp(9), dp(12), dp(9));
+                    delete.setPadding(dp(16), dp(11), dp(16), dp(11));
+                    delete.setMinHeight(dp(42));
+                    delete.setAllCaps(false);
+                    delete.setStateListAnimator(null);
                     delete.setContentDescription("Delete " + title);
                     item.addView(delete, new LinearLayout.LayoutParams(
                             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
