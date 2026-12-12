@@ -161,17 +161,26 @@ public class MainActivity extends Activity {
         if (ALLOWED_HOST.equalsIgnoreCase(uri.getHost())) return false;
         String path = uri.getPath() == null ? "" : uri.getPath().toLowerCase(Locale.ROOT);
         String fullUrl = uri.toString().toLowerCase(Locale.ROOT);
-        if (path.endsWith(".apk") || fullUrl.contains(".apk?") || fullUrl.endsWith(".apk")) {
+        String decodedPath = path;
+        try { decodedPath = Uri.decode(path).toLowerCase(Locale.ROOT); } catch (Exception ignored) { }
+        boolean apkLink = decodedPath.endsWith(".apk") || fullUrl.contains(".apk?") ||
+                fullUrl.contains(".apk&") || fullUrl.endsWith(".apk");
+        if (apkLink) {
             startApkDownload(uri.toString(), "", "application/vnd.android.package-archive",
                     webView == null ? "" : webView.getSettings().getUserAgentString());
-        } else {
-            Toast.makeText(this, "External pages are not opened in this app", Toast.LENGTH_SHORT).show();
+            return true;
         }
-        return true;
+        // Let HTTPS download hosts respond normally. WebView's DownloadListener below
+        // catches attachment responses even when the URL itself has no .apk suffix.
+        return false;
     }
 
     private void startApkDownload(String url, String disposition, String mimeType, String userAgent) {
         try {
+            if (downloadManager == null) {
+                Toast.makeText(this, "Android Download Manager is unavailable", Toast.LENGTH_LONG).show();
+                return;
+            }
             Uri uri = Uri.parse(url);
             if (!"https".equalsIgnoreCase(uri.getScheme())) {
                 Toast.makeText(this, "For safety, only HTTPS downloads are allowed", Toast.LENGTH_LONG).show();
@@ -202,7 +211,13 @@ public class MainActivity extends Activity {
             if (userAgent != null && !userAgent.isEmpty()) request.addRequestHeader("User-Agent", userAgent);
             String referer = webView == null ? null : webView.getUrl();
             if (referer != null && !referer.isEmpty()) request.addRequestHeader("Referer", referer);
-            downloadManager.enqueue(request);
+            long downloadId = downloadManager.enqueue(request);
+            if (downloadId <= 0) {
+                Toast.makeText(this, "Android could not queue this download", Toast.LENGTH_LONG).show();
+                return;
+            }
+            getSharedPreferences("downloads", MODE_PRIVATE).edit()
+                    .putLong("last_download_id", downloadId).apply();
             Toast.makeText(this, "Download started: " + name, Toast.LENGTH_LONG).show();
         } catch (Exception e) {
             Toast.makeText(this, "Download could not start: " + e.getMessage(), Toast.LENGTH_LONG).show();
@@ -467,6 +482,12 @@ public class MainActivity extends Activity {
 
     private int dp(int value) {
         return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (showingDownloads && content != null) showDownloads();
     }
 
     @Override
